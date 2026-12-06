@@ -80,6 +80,7 @@ export async function captureReport(report, requestedWidth, auto, signal) {
   await document.fonts.ready;
   signal.throwIfAborted();
   const layout = snapshot(report);
+  const pageBackground = getComputedStyle(report.ownerDocument.documentElement).backgroundColor;
   const aspect = layout.height / layout.width;
   const width = auto ? Math.max(1, Math.min(requestedWidth, Math.floor(Math.sqrt(16000000 / aspect)), Math.floor(16384 / aspect))) : requestedWidth;
   const scale = width / layout.width;
@@ -90,6 +91,8 @@ export async function captureReport(report, requestedWidth, auto, signal) {
     signal.throwIfAborted();
     canvas.height = h;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = pageBackground;
+    ctx.fillRect(0, 0, width, h);
     ctx.setTransform(scale, 0, 0, scale, 0, -top);
     for (const box of layout.items) {
       if (box.y * scale < top + h && (box.y + box.height) * scale > top) box.draw(ctx, box);

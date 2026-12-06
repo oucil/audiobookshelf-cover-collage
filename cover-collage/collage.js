@@ -1,6 +1,6 @@
 /* Copyright (C) 2026 Kevin Farley. SPDX-License-Identifier: AGPL-3.0-or-later */
-import { rangeHistory } from './history.js?v=1.0.0';
-import { booksByProgress, genreQuality, renderSummary } from './stats.js?v=1.0.0';
+import { rangeHistory } from './history.js?v=1.0.1';
+import { booksByProgress, genreQuality, renderSummary } from './stats.js?v=1.0.1';
 
 const base = new URL('../', import.meta.url);
 const form = document.querySelector('#filters');
@@ -78,7 +78,7 @@ let active;
 let reportInfo;
 let refreshing;
 let buildNumber = 0;
-const consoleTag = '[Cover Collage 1.0.0]';
+const consoleTag = '[Cover Collage 1.0.1]';
 
 // Only pass fixed event names, UI choices, durations, counts and numeric HTTP status.
 function buildDiagnostics() {
@@ -530,7 +530,7 @@ download.addEventListener('click', async () => {
   info.trace('exporting PNG');
   status.textContent = 'Preparing PNG…';
   try {
-    const { captureReport } = await import('./capture.js');
+    const { captureReport } = await import('./capture.js?v=1.0.1');
     info.signal.throwIfAborted();
     const png = await captureReport(preview, info.width, info.auto, info.signal);
     info.signal.throwIfAborted();

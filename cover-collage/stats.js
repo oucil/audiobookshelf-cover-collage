@@ -221,14 +221,11 @@ export function genreQuality(genres) {
 
 export function renderSummary(books, finishedCount, from, through) {
   const days = new Map(), counts = new Map();
-  let missingGenres = 0, formatOnly = 0;
+  let missingGenres = 0;
   for (const book of books) {
     for (const [day, seconds] of book.days) days.set(day, (days.get(day) || 0) + seconds);
-    const quality = genreQuality(book.genres);
-    if (quality === 0) missingGenres++;
-    if (quality === 1) formatOnly++;
     const seen = new Set();
-    for (const value of book.genres || []) {
+    for (const value of Array.isArray(book.genres) ? book.genres : []) {
       if (typeof value !== 'string') continue;
       const label = value.trim(), key = label.toLowerCase();
       if (!key || formatGenre.test(label) || seen.has(key)) continue;
@@ -237,8 +234,11 @@ export function renderSummary(books, finishedCount, from, through) {
       genre.count++;
       counts.set(key, genre);
     }
+    if (seen.size === 0) missingGenres++;
   }
   const genres = [...counts.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+  const largestCount = Math.max(genres[0]?.count || 0, missingGenres);
+  if (missingGenres) genres.push({ label: 'No Genre', count: missingGenres });
   const summary = node('section', 'summary');
   summary.append(node('h2', '', 'Listening Summary'), node('p', 'period', from + ' – ' + through));
   const metrics = node('dl', 'metrics');
@@ -261,16 +261,11 @@ export function renderSummary(books, finishedCount, from, through) {
     const label = node('div', 'genre-label');
     label.append(node('span', '', genre.label), node('strong', '', String(genre.count)));
     const track = node('div', 'track'), fill = node('div', 'genre-bar');
-    fill.style.width = (100 * genre.count / genres[0].count) + '%';
+    fill.style.width = (100 * genre.count / largestCount) + '%';
     track.append(fill);
     entry.append(label, track);
     genreSection.append(entry);
   }
-  const listed = books.length - missingGenres - formatOnly;
-  const coverage = [listed + ' of ' + books.length + (books.length === 1 ? ' book' : ' books') + ' with a listed genre'];
-  if (formatOnly) coverage.push(formatOnly + ' with only a format label');
-  if (missingGenres) coverage.push(missingGenres + ' with no genre data');
-  genreSection.append(node('p', 'genre-coverage', coverage.join(' · ')));
   summary.append(genreSection);
   return summary;
 }

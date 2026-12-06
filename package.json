@@ -1,6 +1,6 @@
 {
   "name": "audiobookshelf-cover-collage",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "license": "AGPL-3.0-or-later",
   "scripts": { "test": "node tests/history.cjs && node tests/collage.cjs" },

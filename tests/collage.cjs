@@ -181,6 +181,7 @@ const { chromium } = require('playwright');
     const genreCounts = () => report.locator('.genre-label').allTextContents();
     assert.deepEqual(await metrics(), ['0','3','4h 30m']);
     assert.deepEqual(await genreCounts(), ['Mystery2','Thriller1']);
+    assert.equal(await report.locator('.genres p').count(), 0);
     assert.equal(await report.locator('.calendar .days').count(),1);
     assert.deepEqual(await report.locator('.weekday').allTextContents(), ['Mon', 'Wed', 'Fri']);
     const footer = page.getByRole('contentinfo');
@@ -225,11 +226,14 @@ const { chromium } = require('playwright');
       const { renderSummary } = await import('./stats.js' + new URL(document.querySelector('script[type="module"]').src).search);
       const report = renderSummary([
         { days:new Map([['2024-02-29', 2 * 86400], ['2024-03-01', 5 * 3600]]), genres:['Audiobook Fiction'] },
-        { days:new Map([['2024-03-01', 31 * 60]]), genres:['aUdIo BoOk'] }
+        { days:new Map([['2024-03-01', 31 * 60]]), genres:['aUdIo BoOk'] },
+        { days:new Map(), genres:[] }
       ], 1, '2024-02-29', '2024-03-02');
       const brief = renderSummary([{ days:new Map([['2024-03-01', 8]]), genres:[] }], 0, '2024-03-01', '2024-03-01');
       return { brief:brief.querySelectorAll('dd')[2].textContent, metrics:[...report.querySelectorAll('dd')].map(n=>n.textContent),
-        genres:report.querySelector('.genres').textContent,
+        genres:[...report.querySelectorAll('.genre')].map(row =>
+          [row.textContent, row.querySelector('.genre-bar').style.width]),
+        onlyGenre:brief.querySelector('.genre').textContent,
         days:[...report.querySelectorAll('.day')].map(n=>n.title),
         bars:[...report.querySelectorAll('.bar-column')].map(n=>n.title) };
     });
@@ -237,7 +241,8 @@ const { chromium } = require('playwright');
     assert.deepEqual(synthetic.metrics,['1','2','2d 5h 31m']);
     assert.deepEqual(synthetic.days,['2024-02-29 · 2d','2024-03-01 · 5h 31m','2024-03-02 · 0m']);
     assert.equal(synthetic.bars.length,3);
-    assert.match(synthetic.genres,/Audiobook Fiction1.*1 of 2 books with a listed genre · 1 with only a format label/);
+    assert.deepEqual(synthetic.genres, [['Audiobook Fiction1','50%'], ['No Genre2','100%']]);
+    assert.equal(synthetic.onlyGenre, 'No Genre1');
     for (const [from, through, count] of [['2025-01-01','2025-01-01',1], ['2023-12-31','2025-01-01',368], ['2022-01-01','2024-12-31',1096]]) {
       const range = await page.evaluate(async ([from, through]) => {
         const { renderSummary } = await import('./stats.js' + new URL(document.querySelector('script[type="module"]').src).search);
@@ -337,20 +342,22 @@ const { chromium } = require('playwright');
     }, png.toString('base64'));
     assert.deepEqual(pixels,{background:[23,28,25,255],left:[255,0,0,255],seam:[[255,0,0,255],[0,255,0,255]],right:[0,255,0,255],bars:[2,1]});
     await page.selectOption('#cover-fit', 'letterbox');
+    await page.fill('#columns', '3');
     await page.selectOption('#cover-size', '256');
     await submit();
-    await page.waitForFunction(() => document.querySelector('#preview').offsetWidth === 512);
+    await page.waitForFunction(() => document.querySelector('#preview').offsetWidth === 768);
     const screenshot = await report.locator('.cover-row').screenshot();
     const fittedPixels = bytes => page.evaluate(async encoded => {
       const bytes = Uint8Array.from(atob(encoded), ch => ch.charCodeAt(0));
       const bitmap = await createImageBitmap(new Blob([bytes], {type:'image/png'}));
-      const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+      const c = document.createElement('canvas'); c.width = bitmap.width; c.height = bitmap.height;
       const ctx = c.getContext('2d'); ctx.drawImage(bitmap,0,0); bitmap.close();
-      return [[2,2],[2,128],[128,128],[255,128],[256,128],[384,2],[384,128],[384,253]]
-        .map(([x,y]) => [...ctx.getImageData(x,y,1,1).data].slice(0,3));
+      return [[2,2],[2,128],[128,128],[255,128],[256,128],[384,2],[384,128],[384,253],[767,255]]
+        .map(([x,y]) => [...ctx.getImageData(x,y,1,1).data]);
     }, bytes.toString('base64'));
     const blue = [0,0,255], gold = [220,171,52];
-    const expectedTiles = [[0,0,252], [0,0,249], [255,0,0], blue, gold, gold, [0,255,0], gold];
+    const expectedTiles = [[0,0,252], [0,0,249], [255,0,0], blue, gold, gold, [0,255,0], gold, [23,28,25]]
+      .map(rgb => [...rgb, 255]);
     assert.deepEqual(await fittedPixels(screenshot),expectedTiles);
     const save = () => page.locator('#save-preferences').click();
     assert.equal(await page.locator('#collage-content').inputValue(), 'stats');
@@ -365,7 +372,7 @@ const { chromium } = require('playwright');
     const coversDownload = page.waitForEvent('download');
     await page.locator('#download').click();
     const coversPng = await fs.readFile(await (await coversDownload).path());
-    assert.deepEqual([coversPng.readUInt32BE(16), coversPng.readUInt32BE(20)], [512,256]);
+    assert.deepEqual([coversPng.readUInt32BE(16), coversPng.readUInt32BE(20)], [768,256]);
     assert.deepEqual(await fittedPixels(coversPng), expectedTiles);
     await page.emulateMedia({media:'print'});
     assert(await report.locator('.covers').isVisible());
@@ -389,7 +396,7 @@ const { chromium } = require('playwright');
     assert.equal(await page.locator('#preference-status').textContent(), 'Preferences saved in this browser.');
     await page.fill('#columns','9');
     await page.reload();
-    assert.equal(await page.locator('#columns').inputValue(), '2');
+    assert.equal(await page.locator('#columns').inputValue(), '3');
     assert.equal(await page.locator('#date-range').inputValue(), 'custom');
     assert.equal(await page.locator('#end').inputValue(), '2025-12-31');
     assert.equal(await page.locator('#cover-size').inputValue(), '256');
@@ -419,7 +426,7 @@ const { chromium } = require('playwright');
     sessions[1].push(make('removed','2025-07-01'));
     await submit();
     await page.waitForFunction(() => document.querySelector('#status').textContent.includes('1 unavailable cover'));
-    assert.match(await report.innerText(), /1 with no genre data/);
+    assert.equal((await genreCounts()).at(-1), 'No Genre1');
     await page.fill('#columns','1'); await submit();
     await page.waitForFunction(() => document.querySelectorAll('#preview .cover-row').length === 3);
     failCover = true; await submit();
@@ -528,10 +535,8 @@ const { chromium } = require('playwright');
     await submit();
     await page.locator('#download:visible').waitFor();
     assert.equal(await report.locator('.tile').count(),24);
-    assert.equal(await report.locator('.genre-coverage').innerText(),
-      '22 of 24 books with a listed genre · 1 with only a format label · 1 with no genre data');
-    assert.deepEqual((await genreCounts()).sort(), ['Archived1', 'Mystery12',
-      ...Array.from({length:9}, (_, i) => 'Genre ' + (i + 1) + '1')].sort());
+    assert.deepEqual(await genreCounts(), ['Mystery12', 'Archived1',
+      ...Array.from({length:9}, (_, i) => 'Genre ' + (i + 1) + '1'), 'No Genre2']);
     // Exercise both the old area cap and the old 16,384 px height cap.
     await page.setViewportSize({width:3840, height:2160});
     sessions.splice(0, sessions.length, Array.from({length:171}, (_, i) => ({
@@ -569,7 +574,8 @@ const { chromium } = require('playwright');
     }, {encoded:largePng.toString('base64'), height:tallHeight, boundary:1536});
     const red = [255,0,0,255], green = [0,255,0,255];
     const nextRow = 3;
-    assert.deepEqual(samples,[red,green,nextRow % 2 ? red : green,nextRow % 2 ? green : red,red,[0,0,0,0],[247,245,239,255]]);
+    const lightBackground = [247,245,239,255];
+    assert.deepEqual(samples,[red,green,nextRow % 2 ? red : green,nextRow % 2 ? green : red,red,lightBackground,lightBackground]);
     // A shorter collage can cross the area limit on the strength of its footer alone.
     sessions[0].length = 56;
     await submit();

@@ -1,8 +1,15 @@
 # Development and releases
 
-- Work on `develop`, tracked on private Gitea. Commit only when explicitly requested. A plain commit request authorizes a local commit. Review the whole worktree and relevant documentation first. Group changes by concern and use a bulleted body when context helps.
-- `release major`, `release minor`, and `release patch` select the next three-part version. Update version references and release notes, run `npm test`, and push the reviewed development work to Gitea.
-- Open a Gitea PR into `main` from a private release branch containing one snapshot commit. Create it from the prepared development tree with the current Gitea `main` as its sole parent. Verify the release tree matches the tested development tree. Request Kevin's review. A change to the candidate requires fresh approval.
-- Merge the approved PR using squash. Verify the merged tree. For GitHub, publish that exact tree as one commit on public `main`. The first public commit is the parentless v1.0.0 snapshot. Each subsequent public commit has only the previous public tip as its parent. Check the expected tip before publishing.
-- Create an annotated `vMAJOR.MINOR.PATCH` tag on each forge's own release commit and publish the notes. Push only the public `main` ref and its matching tag to GitHub. Never push Gitea refs, development history, or private review branches to GitHub. Verify both release trees, the public commit's parents, and the published refs. Deployment requires a separate request.
-- Public contributors submit GitHub PRs from forks. Review the corresponding pull requests on private Gitea against `develop`. A contribution accepted into development reaches public `main` through the release process above.
+## Development
+
+- Work on `develop` in private Gitea. Review and integrate feature and fix PRs there. Commit only when explicitly requested. A plain commit request authorizes a local commit. Review the whole worktree and relevant documentation first. Group changes by concern and use a bulleted body when context helps.
+- Public contributors submit GitHub PRs from forks. Review their corresponding private Gitea PRs against `develop`.
+
+## Release from main
+
+1. Gitea `main` is the sole release source. On an explicit `release major`, `release minor`, or `release patch` request, fetch Gitea `main` and its tags. Determine the next three-part version from the latest release on that branch.
+2. Create a private release branch **from the current Gitea `main` tip**. Apply only the selected, reviewed changes from development. Make the version bump and prepare the release notes on this release branch. Keep unrelated development work out of the release.
+3. Run `npm test` on the complete release candidate. Submit one commit with the fetched `main` tip as its sole parent. Open a Gitea PR targeting `main` and request Kevin's review. If the candidate changes, rerun the tests and obtain fresh approval.
+4. Squash-merge the approved release PR into Gitea `main`. Verify that the merged commit has the tested tree and create its annotated `vMAJOR.MINOR.PATCH` tag **on that merged main commit**. A development PR approval does not approve a release PR.
+5. Publish the exact tree of the tagged Gitea `main` commit on GitHub as one commit whose sole parent is the previous public `main` tip. The initial v1.0.0 snapshot is the only parentless release. Push only the public `main` ref and an annotated version tag on that public commit. Never push private branches or development ancestry to GitHub.
+6. Publish release notes on both forges. Verify the tags, release trees, public commit parent, and published refs. Bring released metadata back to `develop` while preserving its history and ongoing work. Deployment requires a separate request.
